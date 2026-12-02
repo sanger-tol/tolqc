@@ -319,6 +319,17 @@ def test_specimen_assembly_report(client, api_path):
     assert [len(s['components']) for s in asm_sets] == [2, 2]
     assert [len(s['data_files']) for s in asm_sets] == [2, 6]
 
+    asm_sets_2 = report_response_json(
+        client,
+        api_path,
+        'specimen-assembly',
+        {
+            'format': 'NDJSON',
+            'genome_accession': 'GCA_965250415.1',
+        },
+    )
+    assert [s['set_name'] for s in asm_sets_2] == ['bRalAqu1.1']
+
 
 @pytest.fixture
 def max_bases(client, api_path):

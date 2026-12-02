@@ -391,8 +391,67 @@ def assembly_status_window(label: str, column: InstrumentedAttribute[Any]):
     )
 
 
-def specimen_assemblies_report_query(req_args: RequestArgs) -> Select:
+def assembly_set_join():
+    """
+    Re-usable joins from `Assembly` through `AssemblySource` to the component
+    assemblies in a set, filtering by the appropriate component types.
+    """
     asm_set = aliased(Assembly, name='asm_set')
+    set_join = (
+        select()
+        .select_from(asm_set)
+        .join(asm_set.component_assn)
+        .join(Assembly, AssemblySource.component)
+        .outerjoin(Assembly.status)
+        .filter(asm_set.component_type_id == 'set')
+        .filter(
+            or_(
+                Assembly.component_type_id != 'set',
+                Assembly.component_type_id.is_(None),
+            )
+        )
+    )
+    return asm_set, set_join
+
+
+def build_component_filter_cte(req_args: RequestArgs) -> Select | None:
+    maybe_filters = (
+        Assembly.name,
+        Assembly.assembly_id,
+        ('status', AssemblyStatus.status_type_id),
+        ('genome_accession', Assembly.genome_accession_id),
+        ('assembly_bioproject', Assembly.bioproject_accession_id),
+        ('component_type', Assembly.component_type_id),
+        ('category', Assembly.category_id),
+        Assembly.level,
+        Assembly.is_principal,
+        Assembly.is_reference,
+    )
+
+    filters = []
+    for ele in maybe_filters:
+        if isinstance(ele, tuple):
+            name, col = ele
+        else:
+            col = ele
+            name = col.name
+        query_term = req_args.pop_arg(name)
+        if query_term is not NoArg:
+            filters.append((col, query_term))
+
+    if not filters:
+        # No component assembly columns to filter on, so do not build CTE
+        return None
+
+    asm_set, set_join = assembly_set_join()
+    query = set_join.add_columns(asm_set.assembly_id)
+    for col, query_term in filters:
+        query = query.filter(col == query_term)
+    return query.cte('component_cte')
+
+
+def specimen_assemblies_report_query(req_args: RequestArgs) -> Select:
+    asm_set, set_join = assembly_set_join()
 
     # Every data_id linked to each assembly set
     set_data_ids = (
@@ -427,6 +486,7 @@ def specimen_assemblies_report_query(req_args: RequestArgs) -> Select:
                         ('pipeline', Library.library_type_id),
                         ('data_type', LibraryType.reporting_category),
                         ('platform', Platform.name),
+                        Data.pcr_adapter_id,
                     ),
                     Library.library_type_id,
                     Data.data_id,
@@ -447,7 +507,7 @@ def specimen_assemblies_report_query(req_args: RequestArgs) -> Select:
     )
 
     query = (
-        select(
+        set_join.add_columns(
             asm_set.name.label('set_name'),
             asm_set.assembly_id.label('set_id'),
             Specimen.specimen_id.label('specimen'),
@@ -499,19 +559,14 @@ def specimen_assemblies_report_query(req_args: RequestArgs) -> Select:
             ).label('components'),
             any_value_label(asm_set_data_files.c.data_files),
         )
-        .select_from(asm_set)
         .outerjoin(Metadata, Metadata.name == 'location.root')
-        .outerjoin(asm_set.component_assn)
-        .outerjoin(Assembly, AssemblySource.component)
         .outerjoin(Assembly.category)
-        .outerjoin(Assembly.status)
-        .outerjoin(AssemblyStatus.status_type)
         .outerjoin(asm_set.specimen)
         .outerjoin(Specimen.location)
         .outerjoin(Specimen.species)
-        .outerjoin(asm_set_data_files, asm_set.assembly_id == asm_set_data_files.c.assembly_id)
-        .filter(asm_set.component_type_id == 'set')
-        .filter(or_(Assembly.component_type_id != 'set', Assembly.component_type_id.is_(None)))
+        .outerjoin(
+            asm_set_data_files, asm_set.assembly_id == asm_set_data_files.c.assembly_id
+        )
         .group_by(
             asm_set.assembly_id,
             Specimen.specimen_id,
@@ -543,6 +598,12 @@ def specimen_assemblies_report_query(req_args: RequestArgs) -> Select:
             else asm_set.assembly_id == asm_set_id
         )
     # fmt: on
+
+    component_cte = build_component_filter_cte(req_args)
+    if component_cte is not None:
+        query = query.join(
+            component_cte, asm_set.assembly_id == component_cte.c.assembly_id
+        )
 
     return query
 
