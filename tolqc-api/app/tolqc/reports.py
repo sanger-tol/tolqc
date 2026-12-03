@@ -235,7 +235,7 @@ class ReportEngine:
 
         return idx_dict.get(column.name, False)
 
-    def columns_from_expr(self, expr) -> tuple[Column | InstrumentedAttribute]:
+    def columns_from_expr(self, expr) -> tuple[Column | InstrumentedAttribute, ...]:
         if isinstance(expr, Column | InstrumentedAttribute):
             return (expr,)
         elif isinstance(expr, Label):
