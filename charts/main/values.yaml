@@ -109,12 +109,9 @@ tolcore:
     path: '/api/v1'
     data_path: '/data'
     auth_data_path: '/auth'
-    boards_api_data_path: '/boards'
-    token: ""
     extra_env:
       API_PATH: api.path
       API_DATA_PATH: api.data_path
-      API_TOKEN: api.token
   flask:
     env: ""
   ui:
@@ -124,12 +121,9 @@ tolcore:
     extra_env:
       REACT_APP_API_PATH: api.path
       REACT_APP_API_DATA_PATH: api.data_path
+      REACT_APP_API_DATASPACE: api.dataspace
       REACT_APP_MATOMO_SITE_ID: ui.matomo_site_id
-      REACT_APP_PORTAL_URL: portal.url
-      REACT_APP_PORTAL_API_PATH: portal.api_path
-      REACT_APP_PORTAL_API_DATA_PATH: portal.api_data_path
       REACT_APP_AUTH_API_DATA_PATH: api.auth_data_path
-      REACT_APP_BOARDS_API_DATA_PATH: api.boards_api_data_path
   s3:
     uri: ""
     access_key: ""
@@ -143,8 +137,7 @@ tolcore:
   oidc:
     enabled: true
     url:
-      auth: https://sanger.okta.com/oauth2/v1/authorize
-      token: https://sanger.okta.com/oauth2/v1/token
-      revoke: https://sanger.okta.com/oauth2/v1/revoke
-      userinfo: https://sanger.okta.com/oauth2/v1/userinfo
-
+      auth: ""
+      token: ""
+      revoke: ""
+      userinfo: ""
