@@ -25,8 +25,9 @@ const httpsConfig =
 const IS_TOLUI_LOCAL = process.env.LOCAL_TOLUI === 'true';
 
 export default defineConfig({
-  plugins: [react(), viteTsconfigPaths()],
+  plugins: [react(), viteTsconfigPaths({ projects: ["./tsconfig.json"] })],
   resolve: {
+    dedupe: ["react", "react-dom"],
     alias: {
       '@tol/tol-ui': IS_TOLUI_LOCAL
         ? path.resolve(__dirname, 'src/tol-ui/src')
