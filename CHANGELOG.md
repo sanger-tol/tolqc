@@ -11,4 +11,4 @@ SPDX-License-Identifier: MIT
 17-12-26
 
 - Update to `tol-ui 7.0.1` and `tol-sdk 5.0.0`
-  - Minor bug fix for editable statuses
+  - Minor bug fix for editable statuses on datapoints
